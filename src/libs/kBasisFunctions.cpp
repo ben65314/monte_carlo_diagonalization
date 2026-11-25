@@ -216,25 +216,10 @@ void epsilon_jump_energy(sType right_state, std::vector<sType>* states, std::vec
 
 				int indexJ = (sites-j-1 + k*sites);
 				int indexI = (sites-i-1 + k*sites);
-				//From J -> I
-				if (c_dag_operator(&temp_stateIJ, indexJ)
-                    && c_operator(&temp_stateIJ, indexI)) {
-					//Add to the receptacle
-					states->push_back(temp_stateIJ);
 
-					//Phase
-					temp_stateIJ >>= indexJ + 1;
-					int phase = 1;
-					for (int l = indexJ + 1; l < indexI; l++) {
-						if ((temp_stateIJ & 1) == 1) phase *= -1;
-						temp_stateIJ >>= 1;
-					}
-					//Add the energy to the receptacle
-					energies->push_back(jumpFactor * (std::complex<double>)phase);
-				}
-				//From I -> J
-				if (c_dag_operator(&temp_stateJI, indexI)
-                    && c_operator(&temp_stateJI, indexJ)) {
+				//From J -> I
+				if (c_operator(&temp_stateJI, indexJ)
+                    && c_dag_operator(&temp_stateJI, indexI)) {
 					//Add to the receptacle
 					states->push_back(temp_stateJI);
 
@@ -245,6 +230,23 @@ void epsilon_jump_energy(sType right_state, std::vector<sType>* states, std::vec
 						if ((temp_stateJI & 1) == 1) phase *= -1;
 						temp_stateJI >>= 1;
 					}
+					//Add the energy to the receptacle
+					energies->push_back(jumpFactor * (std::complex<double>)phase);
+				}
+				//From I -> J
+				if (c_operator(&temp_stateIJ, indexI)
+                    && c_dag_operator(&temp_stateIJ, indexJ)) {
+					//Add to the receptacle
+					states->push_back(temp_stateIJ);
+
+					//Phase
+					temp_stateIJ >>= indexJ + 1;
+					int phase = 1;
+					for (int l = indexJ + 1; l < indexI; l++) {
+						if ((temp_stateIJ & 1) == 1) phase *= -1;
+						temp_stateIJ >>= 1;
+					}
+                    
 					//Add the energy to the receptacle
 					energies->push_back(std::conj(jumpFactor) * (std::complex<double>)phase);
 				}

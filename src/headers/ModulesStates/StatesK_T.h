@@ -694,7 +694,7 @@ public:
 				//printf("\tProj:%ld\n",proj.at(j));
 				//fflush(stdout);
 				if (this->where_is_element(proj.at(j), &index)) {
-					h_phi_n[i] += energies.at(j) * phi_n[index];
+                    h_phi_n[i] += energies.at(j) * phi_n[index];
 				}
 			}
 			//HuN
@@ -708,7 +708,7 @@ public:
 				//printf("\tProj:%ld\n",proj.at(j));
 				//fflush(stdout);
 				if (this->where_is_element(proj.at(j), &index)) {
-					h_phi_n[i] += energiesD.at(j) * phi_n[index];
+                    h_phi_n[i] += energiesD.at(j) * phi_n[index];
 				}
 			}
         }

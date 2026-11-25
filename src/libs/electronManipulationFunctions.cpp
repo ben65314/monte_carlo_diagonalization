@@ -1,7 +1,7 @@
 #include "electronManipulationFunctions.h"
 
 
-bool c_operator(sType* num, int index){
+bool c_dag_operator(sType* num, int index){
 	/*********************************************************
 	* Construction operator of the Fock formalism
 	*
@@ -25,7 +25,7 @@ bool c_operator(sType* num, int index){
 	}
 	return c_success;
 }
-bool c_dag_operator(sType* num, int index){
+bool c_operator(sType* num, int index){
 	/*********************************************************
 	* Destruction operator of the Fock formalism
 	*

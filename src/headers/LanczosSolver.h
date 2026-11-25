@@ -507,6 +507,8 @@ template<class StatesArrType> class LanczosSolver{
 
 			states->matrix_creation(H);
 
+            //print_matrix(H, rows, rows, 1, 3);
+
 			double* eigen_values = new double[rows];
 			heev_lapack('V', 'U', &rows, H, eigen_values);
 
