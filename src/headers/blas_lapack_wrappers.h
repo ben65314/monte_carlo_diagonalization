@@ -87,7 +87,7 @@ template <class D> void swap_blas(sType* n, D* x, D* y) {
 template <class D> void gemm_blas(char trans_a, char trans_b, int* m, int* n, int* k, D* A, D* B, D* C) {
     D a = 1; D b = 0;
     int* lda = (trans_a == 'N' || trans_a == 'n') ? m : k;
-    int* ldb = (trans_a == 'N' || trans_a == 'n') ? k : n;
+    int* ldb = (trans_b == 'N' || trans_b == 'n') ? k : n;
     int* ldc = m;
     if constexpr(std::is_same_v<D,double>) {
         dgemm_(&trans_a, &trans_b, m, n, k, &a, A, lda, B, ldb, &b, C, ldc);

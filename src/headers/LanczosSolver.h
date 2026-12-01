@@ -366,7 +366,7 @@ template<class StatesArrType> class LanczosSolver{
 			if (k0 < j - pc) {k0 = j-pc;}
 			for (int k = k0; k < j; k++){
 				//Makes t_jpc hermitian
-				t_jpc[k * iterations + j] = t_jpc[j * iterations + k];
+				t_jpc[k * iterations + j] = std::conj(t_jpc[j * iterations + k]);
 				vType a = -t_jpc[k * iterations + j];
 			    axpy_blas(&len_bk, vk->data() + len_bk * (k%M0),
                       vk->data() + len_bk * ((j + pc)%M0), a);
@@ -425,6 +425,7 @@ template<class StatesArrType> class LanczosSolver{
 				//(12) Solve T_j to check for convergence only eigen values
 				double* eigen_values = new double[jj];
 				//Tools for dsyev
+                conj_v(T_jPr, jj*jj);
 				heev_lapack('N', 'U', &jj, T_jPr, eigen_values);
 				delete[] T_jPr;
 				//Delete dsyev tools
@@ -432,8 +433,8 @@ template<class StatesArrType> class LanczosSolver{
 				double current_energy = eigen_values[0];
 
 				//Checks if the lowest eigen value has converged
-				if (abs(current_energy - previous_energy) < dtol
-                        || (((int)len_bk - jj) < (int)n_bk)) {
+				if ((abs(current_energy - previous_energy) < dtol
+                        || (((int)len_bk - jj) < (int)n_bk)) && j>21) {
 					delete[] eigen_values;
 					break;
 				}
@@ -443,7 +444,8 @@ template<class StatesArrType> class LanczosSolver{
 		}//End of For
 
 		//Finds eigen vectors
-		int jj = j;
+		int jj = j+1;
+        std::cout<<"SIZE:"<<jj<<std::endl;
 		vType* T_jPr = new vType[jj * jj]();
 		///Create the T_j matrix
 		for (int i = 0; i < jj; i++) {
@@ -460,6 +462,7 @@ template<class StatesArrType> class LanczosSolver{
 		double* eigen_values = new double[jj];
 
 		///Tools for dsyev
+        conj_v(T_jPr, jj*jj);
 		heev_lapack('V','U',&jj,T_jPr,eigen_values);
 		///Delete tools for dsyev
 
@@ -479,6 +482,259 @@ template<class StatesArrType> class LanczosSolver{
 		delete[] zero;
 		return energies;
 	}
+
+
+	std::vector<double> band_lanczos_algorithm2(
+        std::vector<vType>* bk, uInt n_bk, sType len_bk,
+        StatesArrType* sArr, uInt* max_iter_BL,
+        std::vector<vType>* sub_space_vectors,
+        std::vector<vType>* product_c_omega, double dtol = 10e-10){
+		/*************************************************
+		* Band lanczos algorithm
+		*
+		* Parameters
+		* ----------
+		* vk				: (std::vector<double>*) The n_bk initial vectors
+		* n_bk				: (uInt) number of band vectors
+		* len_bk			: (sType) length of the vectors
+		* sArr				: (StatesArrType*) states array
+		* nIter				: (uInt*) band lanczos iteration done
+		* sub_space_vectors	: (std::vector<double>* )
+		* product_c_omega	: (std::vector<double>*) <Omega|c|phi>
+		* dtol				: (double) convergence tolerance
+		*
+		*
+		* Returns
+		* -------
+		* energies : (std::vector<double>) energies of the band matrix
+		***************************************************/
+		if(verbose == -1) std::cout
+            << "double bandLanczosAlgorithm(...) called"<<std::endl;
+
+        std::cout<<"AA"<<std::endl;
+
+        int i,j,k;
+        int nd=0; //number of deflated vectors
+        int nvec; //number of vectors currently allocated
+        int nvec_max; //maximum number of vectors currently allocated
+
+        //double accur_deflation = global_double("accur_deflation");
+        //double accur_band_lanczos = global_double("accur_band_lanczos");
+        //if(accur_band_lanczos<0.0) accur_band_lanczos = 0.0;
+        //size_t max_iter_BL = global_int("max_iter_BL");
+
+        //double band_lanczos_minimum_gap = global_double("band_lanczos_minimum_gap");
+        //bool no_degenerate_BL = global_bool("no_degenerate_BL");
+
+        sType dim = len_bk;
+
+
+        // make sure the targeted number of iterations is a multiple of the number of starting vectors
+        int pc = n_bk;
+        uInt M0 = 2000;
+        if(M0 > *max_iter_BL) M0 = *max_iter_BL;
+        int M0p = M0/n_bk;
+        M0p++;
+        M0p *= n_bk;
+        M0 = M0p-pc;
+
+        std::vector<std::vector<vType>> v;  // trial and orthogonalized vectors
+        v.assign(M0p,std::vector<vType>(len_bk));
+
+        std::vector<int> I = std::vector<int>(M0p);
+        std::vector<std::vector<vType>> t(M0,std::vector<vType>(M0));
+        std::vector<std::vector<vType>> P(M0,std::vector<vType>(len_bk));
+        std::vector<int> def(M0);
+
+        std::vector<std::vector<vType>> phi;
+        phi.assign(n_bk,std::vector<vType>(len_bk));
+
+
+        // step (1)
+        for(i=0; i<n_bk; ++i){
+            for(j=0; j<dim; ++j){
+                phi[i][j] = *(bk->data() + i*n_bk+j);
+                v[i][j] = *(bk->data() + i*n_bk+j);
+            }
+        }
+        nvec = 2*pc;
+        nvec_max = nvec;
+
+        // main loop over j
+        bool converged = false;
+        double ev_old=1e12;
+        for(j=0; j<M0; ++j){
+            std::cout<<"nvec:"<<nvec<<std::endl;
+            std::cout<<"j"<<j<<std::endl;
+			double z = nrm2_blas(&len_bk, v[j].data());
+            std::cout<<"4"<<std::endl;
+            if(z < dtol){	// need to deflate vector (step (4))
+                if(verbose) std::cout << "deflating vector no " << j << std::endl;
+                if(j >= pc){		// step (4a) [adjusted]
+                    I[nd] = j-pc;	// note : at any time, j > indices in I[]
+                    def[j-pc] = 1;
+                    nd++;
+                }
+                pc--;			// step (4b)
+                if(pc==0) break;
+                //erase(v[j]);	// freeing memory
+                v[j].clear();
+                std::vector<vType>().swap(v[j]);
+
+                nvec--;
+                for(k=j; k<j+pc; ++k) {	// step (4c)
+                    v[k] = v[k+1];
+                }
+                //erase(v[j+pc]);
+                v[j+pc].clear();
+                std::vector<vType>().swap(v[j+pc]);
+
+                j--; continue;		// step (4d)
+            }
+            std::cout<<"5"<<std::endl;
+            //v[j] *= 1.0/z;
+            double _z = 1/z;
+            scal_blas(&dim, &_z, v[j].data());
+            if(j>=pc){
+                t[j][j-pc] = z;  // step (5)
+            }
+
+            std::cout<<"?"<<std::endl;
+            std::cout<<v.size()<<std::endl;
+            std::cout<<phi.size()<<std::endl;
+            // dot products with the starting vectors
+            for(k=0; k<phi.size(); ++k) {
+                vType p = dot_blas(&dim, phi[k].data(), v[j].data());
+
+                std::cout<<p<<std::endl;
+                P[k][j] = p; //phi[k]*v[j]
+            }
+
+            std::cout<<"6"<<std::endl;
+            size_t jm = j+pc;
+            for(k=j+1; k<jm; ++k) {	// step (6)
+                vType zz = dot_blas(&dim, v[j].data(), v[k].data());
+                axpy_blas(&len_bk, v[j].data(), v[k].data(), -zz);
+                //mult_add(-zz, v[j], v[k]); // v_k = v_k - (v_j*.v_k) v_j
+                if(k>=pc){
+                    t[j][k-pc] = zz;
+                }
+            }
+
+            std::cout<<"7"<<std::endl;
+            // step (7)
+            v[j+pc].resize(dim); nvec++;
+            if(nvec > nvec_max) nvec_max = nvec;
+            sArr->H(v[j].data(),v[j+pc].data());
+            //H.mult_add(v[j],v[j+pc]);
+
+
+            std::cout<<"8"<<std::endl;
+            int k0 = 0;	// step (8)
+            if(j>pc){
+                k0 = j-pc;
+                if(def[k0-1]==0){ // freeing memory on the way
+                    //erase(v[k0-1]);
+                    v[k0-1].clear();
+                    std::vector<vType>().swap(v[k0-1]);
+                    nvec--;
+                }
+            }
+            for(k=k0; k<j; ++k){
+                t[k][j] = std::conj(t[j][k]);
+                axpy_blas(&len_bk, v[k].data(), v[j+pc].data(), -t[k][j]);
+                //mult_add(-t(k,j), v[k], v[j+pc]);	// v[j+pc] = v[j+pc] - z*v[k]
+            }
+
+
+            std::cout<<"9"<<std::endl;
+            for(k=0; k<nd; ++k){ // step (9)
+                //QCM_ASSERT(I[k]<j);
+                vType w = dot_blas(&dim, v[I[j]].data(), v[j+pc].data());//v[I[k]]*v[j+pc];
+                axpy_blas(&len_bk, v[I[k]].data(), v[j+pc].data(), -w);
+                //mult_add(-w, v[I[k]], v[j+pc]); // v[j+pc] = v[j+pc] - z*v[I[k]]
+                t[I[k]][j] = w;
+            }
+
+            vType w =  dot_blas(&dim, v[j].data(), v[j+pc].data()); //v[j]*v[j+pc];
+            axpy_blas(&len_bk, v[j].data(), v[j+pc].data(), -w);
+            //mult_add(-w, v[j], v[j+pc]);	// v[j+pc] = v[j+pc] - w*v[j]
+            t[j][j] = w;
+
+            std::cout<<"10-11"<<std::endl;
+            // steps (10) and (11) combined
+            for(k=0; k<nd; ++k) t[j][I[k]] = std::conj(t[I[k]][j]);
+
+
+
+            std::cout<<"12"<<std::endl;
+            // step (12) : test for convergence based on the lowest eigenvalues of the projected Hamiltonian
+            double evalue_test;
+            if(j>= 4*n_bk and j%n_bk==0){
+                //matrix<vType> Hpr(j);
+                //Hpr.assign(t);
+				vType* Hpr = new vType[j * j]();
+				for (int i = 0; i < j; i++) {
+					for (int l = 0; l < j; l++) {
+						Hpr[i * j + l] = t[i][l];
+					}
+				}
+                //Moise: in the loop, we don't need the eigen vector, we need it only on output.
+                //So we will compute it latter to save some time
+                //evec_red.set_size(j);
+                //evec_red.assign(Hpr);
+                std::vector<double> evalues_tmp(j);
+                evalues_tmp.resize(j);
+                //Hpr.eigenvalues(evalues_tmp);
+				heev_lapack('N', 'U', &j, Hpr, evalues_tmp.data());
+                //TODO: we don't need all the eigenvalue nor the eigen vector, to optimize:
+                //Only 2 eigenvalues are actually used
+
+#ifdef BL_test
+                for(size_t i=0; i<j; i++) fev << j << setprecision(10) << '\t' << evalues_tmp[i] << endl;
+                fev << endl;
+#endif
+
+                evalue_test = abs(evalues_tmp[0]-ev_old); ev_old = evalues_tmp[0];
+                if(evalue_test < dtol) converged = true;
+
+                int num=0;
+                for(size_t i=0; i<v.size(); i++) if(v[i].size()>0) num++;
+                if(true){
+                    std::cout.precision(10);
+                    std::cout << "--> iteration " << j << ",\tdelta E = " << evalue_test << "\tgap = " << evalues_tmp[1]-evalues_tmp[0] << std::endl;
+                }
+
+                if(converged) break;
+            }
+        }
+        M0 = j;
+        std::cout<<"M0:"<<M0<<std::endl;
+        vType* Hpr = new vType[j * j]();
+        for (int i = 0; i < j; i++) {
+            for (int l = 0; l < j; l++) {
+                Hpr[i * j + l] = t[i][l];
+            }
+        }
+
+        double* evalues = new double[j];
+        heev_lapack('V', 'U', &j, Hpr, evalues);
+        std::vector<double> energies = std::vector<double>(evalues, evalues + j);
+		*sub_space_vectors = std::vector<vType>(Hpr, Hpr + j * j);
+        std::cout<<"HEEV"<<std::endl;
+        delete[] evalues;
+        *product_c_omega = std::vector<vType>(n_bk * M0);
+        std::cout<<"p:"<<P.size()<<std::endl;
+        for (i = 0; i < n_bk; i++) {
+            for (j = 0; j < M0; j++) {
+                (*product_c_omega)[i*len_bk + j] = P[i][j];
+            }
+        }
+
+
+        return energies;
+	}
+
 
 	double fund_energy(std::vector<vType>* fund_state, StatesArrType* states, int* deg){
 		/***************************************************
@@ -532,3 +788,194 @@ template<class StatesArrType> class LanczosSolver{
 		return fund_energy;
 	}
 };
+
+
+
+/*
+
+
+
+template<typename TYPE, typename HilbertField>
+bool bandLanczos(
+				 TYPE &H,
+				 vector<vector<HilbertField>> &phi,
+				 vector<double> &evalues,
+				 matrix<HilbertField> &evec_red,
+				 matrix<HilbertField> &P0,
+				 int &M0,
+				 bool verb=false
+				 )
+{
+	int i,j,k;
+	int nd=0;			// number of deflated vectors
+	int nvec;			// number of vectors currently allocated
+	int nvec_max;		// maximum number of vectors currently allocated
+
+	double accur_deflation = global_double("accur_deflation");
+	double accur_band_lanczos = global_double("accur_band_lanczos");
+	if(accur_band_lanczos<0.0) accur_band_lanczos = 0.0;
+	size_t max_iter_BL = global_int("max_iter_BL");
+
+	double band_lanczos_minimum_gap = global_double("band_lanczos_minimum_gap");
+	bool no_degenerate_BL = global_bool("no_degenerate_BL");
+
+	size_t dim = phi[0].size();
+
+	if(verb) cout << "\nband Lanczos procedure with " << phi.size() << " starting vectors. Dimension " << dim << endl;
+
+	// make sure the targeted number of iterations is a multiple of the number of starting vectors
+	int pc = (int)phi.size();
+	if(M0 > max_iter_BL) M0 = max_iter_BL;
+	int M0p = M0/(int)phi.size();
+	M0p++;
+	M0p *= phi.size();
+	M0 = M0p-pc;
+
+	vector<vector<HilbertField>> v;  // trial and orthogonalized vectors
+	v.assign(M0p,vector<HilbertField>());
+
+	size_t I[M0p];
+	matrix<HilbertField> t(M0);
+	matrix<HilbertField> P((int)phi.size(),M0); // matrix of inner products <b[i]|v[j]>
+	vector<int> def(M0);
+
+	// step (1)
+	for(i=0; i<phi.size(); ++i){
+		v[i] = phi[i];
+	}
+	nvec = 2*pc;
+	nvec_max = nvec;
+
+	// main loop over j
+	bool converged = false;
+	double ev_old=1e12;
+	for(j=0; j<M0; ++j){
+    check_signals();
+		double z = norm(v[j]); // step (3)
+    if(z < accur_deflation){	// need to deflate vector (step (4))
+			if(verb) cout << "deflating vector no " << j << endl;
+			if(j >= pc){		// step (4a) [adjusted]
+				I[nd] = j-pc;	// note : at any time, j > indices in I[]
+				def[j-pc] = 1;
+				nd++;
+			}
+			pc--;			// step (4b)
+			if(pc==0) break;
+			erase(v[j]);	// freeing memory
+			nvec--;
+			for(k=j; k<j+pc; ++k) {	// step (4c)
+				v[k] = v[k+1];
+			}
+			erase(v[j+pc]);
+			j--; continue;		// step (4d)
+		}
+		v[j] *= 1.0/z;
+		if(j>=pc){
+			t(j,j-pc) = z;  // step (5)
+		}
+
+		// dot products with the starting vectors
+		for(k=0; k<phi.size(); ++k) P(k,j) = phi[k]*v[j];
+
+		size_t jm = j+pc;
+		for(k=j+1; k<jm; ++k) {	// step (6)
+			HilbertField zz = v[j]*v[k];
+			mult_add(-zz, v[j], v[k]); // v_k = v_k - (v_j*.v_k) v_j
+			if(k>=pc){
+				t(j,k-pc) = zz;
+			}
+		}
+
+		// step (7)
+		v[j+pc].resize(dim); nvec++;
+		if(nvec > nvec_max) nvec_max = nvec;
+		H.mult_add(v[j],v[j+pc]);
+
+		int k0 = 0;	// step (8)
+		if(j>pc){
+			k0 = j-pc;
+			if(def[k0-1]==0){ // freeing memory on the way
+				erase(v[k0-1]);
+				nvec--;
+			}
+		}
+		for(k=k0; k<j; ++k){
+			t(k,j) = conjugate(t(j,k));
+			mult_add(-t(k,j), v[k], v[j+pc]);	// v[j+pc] = v[j+pc] - z*v[k]
+		}
+
+		for(k=0; k<nd; ++k){ // step (9)
+			QCM_ASSERT(I[k]<j);
+			HilbertField w = v[I[k]]*v[j+pc];
+			mult_add(-w, v[I[k]], v[j+pc]); // v[j+pc] = v[j+pc] - z*v[I[k]]
+			t(I[k],j) = w;
+		}
+
+		HilbertField w =  v[j]*v[j+pc];
+		mult_add(-w, v[j], v[j+pc]);	// v[j+pc] = v[j+pc] - w*v[j]
+		t(j,j) = w;
+
+		// steps (10) and (11) combined
+		for(k=0; k<nd; ++k) t(j,I[k]) = conjugate(t(I[k],j));
+
+		// step (12) : test for convergence based on the lowest eigenvalues of the projected Hamiltonian
+
+		double evalue_test;
+		if(j>= 4*phi.size() and j%phi.size()==0){
+			matrix<HilbertField> Hpr(j);
+			Hpr.assign(t);
+			//Moise: in the loop, we don't need the eigen vector, we need it only on output.
+			//So we will compute it latter to save some time
+			//evec_red.set_size(j);
+			//evec_red.assign(Hpr);
+			vector<double> evalues_tmp(j);
+			evalues_tmp.resize(j);
+			Hpr.eigenvalues(evalues_tmp);
+			//TODO: we don't need all the eigenvalue nor the eigen vector, to optimize:
+			//Only 2 eigenvalues are actually used
+
+#ifdef BL_test
+			for(size_t i=0; i<j; i++) fev << j << setprecision(10) << '\t' << evalues_tmp[i] << endl;
+			fev << endl;
+#endif
+
+			evalue_test = abs(evalues_tmp[0]-ev_old); ev_old = evalues_tmp[0];
+		  if(evalue_test < accur_band_lanczos) converged = true;
+
+			int num=0;
+			for(size_t i=0; i<v.size(); i++) if(v[i].size()>0) num++;
+			if(verb){
+				cout.precision(10);
+				cout << "--> iteration " << j << ",\tdelta E = " << evalue_test << "\tgap = " << evalues_tmp[1]-evalues_tmp[0] << endl;
+			}
+
+			if (evalues_tmp[1]-evalues_tmp[0] < band_lanczos_minimum_gap and no_degenerate_BL){
+        		qcm_ED_throw("band Lanczos: the gap between the first two eigenvalues is smaller than " + to_string(band_lanczos_minimum_gap));
+			}
+			if(converged) break;
+		}
+	}
+	M0 = j;
+	if(j==0) return false;
+
+	//if(!converged)
+	{
+		matrix<HilbertField> Hpr(j);
+		Hpr.assign(t);
+		evec_red.set_size(j);
+		evalues.resize(j);
+		Hpr.eigensystem(evalues, evec_red);
+	}
+	P0.set_size((int)phi.size(),M0);
+	P0.assign(P);
+
+#ifdef BL_test
+	fev << "\n\n#-----------------------------------\n";
+	fev.close();
+#endif
+
+	if(verb) cout << M0 << " iterations" << endl;
+	return true;
+}
+*/
+

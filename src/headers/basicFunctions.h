@@ -22,6 +22,12 @@ template <typename T>
 inline T conj(const T& x) { return x; }
 template <typename T>
 inline std::complex<T> conj(const std::complex<T>& x) { return std::conj(x); }
+template <class D> void conj_v(D* x, size_t n) {
+    if constexpr (std::is_same_v<D, std::complex<double>>) {
+        for (size_t i = 0; i < n; i++) x[i] = std::conj(x[i]);
+    }
+    // D = double : rien à faire
+}
 double fermi_dirac_function(float x, float beta,float mu);
 double boltzmann_distribution_function(float dE, float beta);
 double calculate_sd(std::vector<double> data);
