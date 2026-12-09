@@ -10,7 +10,7 @@ template<class StatesArrType> class LanczosSolver{
         std::vector<double>* fundState_lanczos_basis, vType* init_vector,
         StatesArrType* sArr, std::vector<double>* alpha,
         std::vector<double>* beta, double* fund_energy, int* iter, int* deg,
-        double epsilon=10e-12) {
+        double epsilon=EPSILON_LANCZOS) {
 		/*******************************************************
 		* Computes the alpha/beta of the tridiagonal matrix and find the
         * converged fund energy and fund vector in the reduced space.
@@ -193,7 +193,7 @@ template<class StatesArrType> class LanczosSolver{
 	}
 	double lanczos_algorithm(
         std::vector<vType>* fundState, StatesArrType* sArr, int* deg,
-        double epsilon = 10e-12) {
+        double epsilon = EPSILON_LANCZOS) {
 		/*************************************************
 		* Redefines a given matrix with the Lanczos Algorithm without needing the Hamiltonian matrix
 		*
@@ -233,7 +233,6 @@ template<class StatesArrType> class LanczosSolver{
 
 		return fundEnergy;
 	}
-
 
 	std::vector<double> band_lanczos_algorithm(
         std::vector<vType>* vk, uInt n_bk, sType len_bk,
@@ -365,7 +364,7 @@ template<class StatesArrType> class LanczosSolver{
 			if (k0 < j - pc) {k0 = j-pc;}
 			for (int k = k0; k < j; k++){
 				//Makes t_jpc hermitian
-				t_jpc[k * iterations + j] = t_jpc[j * iterations + k];
+				t_jpc[k * iterations + j] = std::conj(t_jpc[j * iterations + k]);
 				vType a = -t_jpc[k * iterations + j];
 			    axpy_blas(&len_bk, vk->data() + len_bk * (k%M0),
                       vk->data() + len_bk * ((j + pc)%M0), a);
@@ -403,7 +402,7 @@ template<class StatesArrType> class LanczosSolver{
 			//(10) Manages Deflation
 			for (unsigned long k = 0; k < index_array.size(); k++) {
                 vType temp = t_jpc[index_array.at(k) * iterations + j];
-                    s_jpc[j * iterations + index_array.at(k)] = conj(temp);
+                    s_jpc[j * iterations + index_array.at(k)] = conj<vType>(temp);
 			}
 			if ((j+1)%n_bk == 0 && j >= ((int)n_bk-1)) {
 				int jj = j+1;
@@ -424,6 +423,7 @@ template<class StatesArrType> class LanczosSolver{
 				//(12) Solve T_j to check for convergence only eigen values
 				double* eigen_values = new double[jj];
 				//Tools for dsyev
+                conj_v(T_jPr, jj*jj);
 				heev_lapack('N', 'U', &jj, T_jPr, eigen_values);
 				delete[] T_jPr;
 				//Delete dsyev tools
@@ -431,8 +431,8 @@ template<class StatesArrType> class LanczosSolver{
 				double current_energy = eigen_values[0];
 
 				//Checks if the lowest eigen value has converged
-				if (abs(current_energy - previous_energy) < dtol
-                        || (((int)len_bk - jj) < (int)n_bk)) {
+				if ((abs(current_energy - previous_energy) < dtol
+                        || (((int)len_bk - jj) < (int)n_bk)) && j>21) {
 					delete[] eigen_values;
 					break;
 				}
@@ -442,7 +442,7 @@ template<class StatesArrType> class LanczosSolver{
 		}//End of For
 
 		//Finds eigen vectors
-		int jj = j;
+		int jj = j+1;
 		vType* T_jPr = new vType[jj * jj]();
 		///Create the T_j matrix
 		for (int i = 0; i < jj; i++) {
@@ -459,6 +459,7 @@ template<class StatesArrType> class LanczosSolver{
 		double* eigen_values = new double[jj];
 
 		///Tools for dsyev
+        conj_v(T_jPr, jj*jj);
 		heev_lapack('V','U',&jj,T_jPr,eigen_values);
 		///Delete tools for dsyev
 
@@ -529,3 +530,4 @@ template<class StatesArrType> class LanczosSolver{
 		return fund_energy;
 	}
 };
+

@@ -1,5 +1,4 @@
 #include "LanczosSolver.h"
-#include "basicFunctions.h"
 
 #ifndef __greenFunctions_h__
 #define __greenFunctions_h__
@@ -30,7 +29,7 @@ template <class StatesArrType> void c_subspace(
 	if (creation) {
 		for (unsigned long i = 0; i < len; i++) {
 			sType temp = sub_space->get_at(i);
-			if (c_operator(&temp, index)) {
+			if (c_dag_operator(&temp, index)) {
 				c_sub_space->add(temp);
 			}
 		}
@@ -39,7 +38,7 @@ template <class StatesArrType> void c_subspace(
 	else {
 		for (unsigned long i = 0; i < len; i++) {
 			sType temp = sub_space->get_at(i);
-			if (c_dag_operator(&temp, index)) {
+			if (c_operator(&temp, index)) {
 				c_sub_space->add(temp);
 			}
 		}
@@ -190,10 +189,10 @@ template <class T, class StatesArrType> void excited_vector_projection(
 
 		//Put it in the new vector
 		if (create) {
-			if (c_operator(&current_state, index)) can_projected = true;
+			if (c_dag_operator(&current_state, index)) can_projected = true;
 		}
 		else {
-			if (c_dag_operator(&current_state, index)) can_projected = true;
+			if (c_operator(&current_state, index)) can_projected = true;
 		}
 
 		if (can_projected) {
@@ -494,13 +493,10 @@ template <class StatesArrType> void compute_green_long(
 
 			eigen_e = std::vector<double>(eigen_value_e,
                                             eigen_value_e + new_space_len_e);
-            //Convert arr_BL_e to col-major.
-            vType* temp_array = row2col_major(arr_BL_e, sites, new_space_len_e);
-            delete[] arr_BL_e;
-            arr_BL_e = temp_array;
 
+            conj_v(arr_BL_e, sites * new_space_len_e);
 			//<OMEGA|c Ue
-			gemm_blas('N', 'N', &sites, &new_space_len_e, &new_space_len_e,
+			gemm_blas('T', 'N', &sites, &new_space_len_e, &new_space_len_e,
                   arr_BL_e, hE, q_matrix_e.data());
 
 			delete[] hE; delete[] arr_BL_e;	delete[] eigen_value_e;
@@ -551,14 +547,10 @@ template <class StatesArrType> void compute_green_long(
 
 			eigen_h = std::vector<double>(eigen_value_h,
                                             eigen_value_h + new_space_len_h);
-            //
-            //Convert arr_BL_e to col-major.
-            vType* temp_array = row2col_major(arr_BL_h, sites, new_space_len_h);
-            delete[] arr_BL_h;
-            arr_BL_h = temp_array;
 
+            conj_v(arr_BL_h, sites * new_space_len_h);
 			//<OMEGA|c Uh
-			gemm_blas('N', 'N', &sites, &new_space_len_h, &new_space_len_h,
+			gemm_blas('T', 'N', &sites, &new_space_len_h, &new_space_len_h,
                   arr_BL_h, hH, q_matrix_h.data());
 
 			delete[] hH; delete[] arr_BL_h; delete[] eigen_value_h;

@@ -34,6 +34,8 @@ void zdotcsub_(sType*, std::complex<double>*, int*, std::complex<double>*, int*,
 	int *lda, double *w, double *work, int *lwork,
 	int *info);
 /* Subroutine */ int zheev_(char *jobz, char *uplo, int *n, std::complex<double>* a, int *lda, double* w, std::complex<double>* work, int* lwork, double* rwork, int *info);
+/* Subroutine */ int dgeev_(char *jobvl, char *jobvr, int *n, double* a, int *lda, double* w, double* vl, int *ldvl, double* vr, int * ldvr, double* work, int* lwork, int *info);
+/* Subroutine */ int zgeev_(char *jobvl, char *jobvr, int *n, std::complex<double>* a, int *lda, std::complex<double>* w, std::complex<double>* vl, int *ldvl, std::complex<double>* vr, int * ldvr, std::complex<double>* work, int* lwork, double* rwork, int *info);
 }
 
 //Wrappers
@@ -87,7 +89,7 @@ template <class D> void swap_blas(sType* n, D* x, D* y) {
 template <class D> void gemm_blas(char trans_a, char trans_b, int* m, int* n, int* k, D* A, D* B, D* C) {
     D a = 1; D b = 0;
     int* lda = (trans_a == 'N' || trans_a == 'n') ? m : k;
-    int* ldb = (trans_a == 'N' || trans_a == 'n') ? k : n;
+    int* ldb = (trans_b == 'N' || trans_b == 'n') ? k : n;
     int* ldc = m;
     if constexpr(std::is_same_v<D,double>) {
         dgemm_(&trans_a, &trans_b, m, n, k, &a, A, lda, B, ldb, &b, C, ldc);
@@ -125,6 +127,25 @@ template <class D> void heev_lapack(char jobz, char uplo, int* n, D* A, double* 
     }
     else {static_assert(!sizeof(D), "heev_lapack: unsupported type");}
     delete[] work;
+}
+
+template <class D> void geev_lapack(char jobz1, char jobz2, int* n, D* A, D* w) {
+    int lwork = *n * (*n+1);
+    int info;
+    D* work = new D[lwork];
+    D* v_lr = new D[*n];
+
+    if constexpr(std::is_same_v<D,double>) {
+      dgeev_(&jobz1, &jobz2, n, A, n, w, v_lr, n, v_lr, n, work, &lwork, &info);
+    }
+    else if constexpr(std::is_same_v<D,std::complex<double>>) {
+        double* rwork = new double[3*(*n)-2];
+        zgeev_(&jobz1, &jobz2, n, A, n, w, v_lr, n, v_lr, n, work, &lwork, rwork, &info);
+        delete[] rwork;
+    }
+    else {static_assert(!sizeof(D), "heev_lapack: unsupported type");}
+    delete[] work;
+    delete[] v_lr;
 }
 
 #endif
