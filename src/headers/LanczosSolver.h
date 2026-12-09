@@ -11,7 +11,7 @@ template<class StatesArrType> class LanczosSolver{
         std::vector<double>* fundState_lanczos_basis, vType* init_vector,
         StatesArrType* sArr, std::vector<double>* alpha,
         std::vector<double>* beta, double* fund_energy, int* iter, int* deg,
-        double epsilon=10e-12) {
+        double epsilon=EPSILON_LANCZOS) {
 		/*******************************************************
 		* Computes the alpha/beta of the tridiagonal matrix and find the
         * converged fund energy and fund vector in the reduced space.
@@ -194,7 +194,7 @@ template<class StatesArrType> class LanczosSolver{
 	}
 	double lanczos_algorithm(
         std::vector<vType>* fundState, StatesArrType* sArr, int* deg,
-        double epsilon = 10e-12) {
+        double epsilon = EPSILON_LANCZOS) {
 		/*************************************************
 		* Redefines a given matrix with the Lanczos Algorithm without needing the Hamiltonian matrix
 		*

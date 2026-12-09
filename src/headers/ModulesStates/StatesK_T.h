@@ -51,7 +51,7 @@ private:
 		* reticle : (unsigned long) reticle of breadth-first search sampling
         *
 		* Returns
-		* -------
+		 -------
         * None
 		*****************************************************************/
         //std::cout<<"MH_SAMPLING"<<std::endl;
@@ -368,6 +368,13 @@ private:
         decltype(this) possible_state = new StatesK_T(50);
 
 
+        //Minimum possible energy
+        sType minimal_state = create_min_k(this->electrons.up, this->electrons.down, &this->sys_hubP);
+        double minimal_energy = state_energy(minimal_state, &this->sys_hubP);
+
+        if (verbose > 4) std::cout<<"min_energy:"<<minimal_energy<<std::endl;
+
+
 		unsigned int g = 0;
 		auto step1 = std::chrono::high_resolution_clock::now();
 		auto step2 = std::chrono::high_resolution_clock::now();
@@ -376,7 +383,7 @@ private:
 			step2 = std::chrono::high_resolution_clock::now();
 			step1 = std::chrono::high_resolution_clock::now();
             if (verbose > 4) {
-                printf("Subspace size : %10lu(%1.4f)",MH_size,(double)MH_size/sampling_size);
+                printf("Subspace size : %10lu(%1.4f)\n",MH_size,(double)MH_size/sampling_size);
             }
 
             //Assures that the reticle isn't bigger than the subspace size.
@@ -422,7 +429,11 @@ private:
 						float a = (float)rand() / (float)RAND_MAX;
 
                         //Nouvelle methode echantillon acceptation
-                        bool accepted = exp(-beta*(new_energy-a_sample*current_energy)) > a;
+                        double w = new_energy \
+                                    -a_sample*current_energy \
+                                    -b_sample*minimal_energy;
+                        if (verbose > 9) std::cout<<"w:"<<w<<std::endl;
+                        bool accepted = exp(-beta*w) > a;
 
 						//Energy MONTE CARLO Condition
 						if (accepted){
@@ -548,7 +559,7 @@ public:
 
 	//;amplings
 	void sampling(){
-		MHSamplingOfStates_r(this->sys_sP.sampling_size,
+		MHSamplingOfStates(this->sys_sP.sampling_size,
                             this->sys_sP.beta_MH, this->sys_sP.reticle);
 	}
 	void sampling_least_energy(){

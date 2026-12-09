@@ -8,6 +8,7 @@ const std::vector<double> EPSILON_NULL;
 const long PERMISSION = 500;
 const int LANCZOS_SIZE = 100;
 const uInt BAND_LANCZOS_MAX_ITERATIONS = 1500;
+const double EPSILON_LANCZOS=1e-10;
 //const uInt NUM_THREADS_USED = 1;
 //
 #ifdef _OPENMP

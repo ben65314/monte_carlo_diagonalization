@@ -53,7 +53,7 @@ template <class A> void Ht_subspace_condition_expanding(
 }
 
 template<class T, class U> void write_state_with_double(
-    std::vector<T>* fund, U* states, unsigned int sites, double keep=1) {
+    std::vector<T>* fund, U* states, unsigned int sites, double keep=1, std::string txtName = "/fund.txt") {
 	/*******************************************************
 	* Sort the states according to their fund weight, creates a reduced
     * subspace keeping only the most dominant elements and write everything in
@@ -134,7 +134,6 @@ template<class T, class U> void write_state_with_double(
 	if (!getcwd(cwd, sizeof(cwd))) {
         std::cout << "Problem occured getting CWD" << std::endl;
     }
-	std::string txtName = "/fund.txt";
 	const std::string outFileName = cwd + txtName;
 	std::ofstream outFile;
 	//Write Q-matrix and ev

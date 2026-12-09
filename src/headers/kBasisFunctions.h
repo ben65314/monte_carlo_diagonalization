@@ -1,4 +1,5 @@
 #pragma once
+#include "basicFunctions.h"
 #include "electronManipulationFunctions.h"
 // k-basis
 template <class T>void HuN(T state, std::vector<T>* proj_states, int sites) {
@@ -20,11 +21,11 @@ template <class T>void HuN(T state, std::vector<T>* proj_states, int sites) {
 	* NONE
 	**************************************************************/
 	//States after applied Hamiltonian
-	T iter_up = 1UL << sites;
+	T iter_up = ((sType)1) << sites;
 	//Checks for all k
 	for (char k = sites - 1; k >= 0; k--) {
 		//Check for all destruction sites
-		T iter_down = 1UL;
+		T iter_down = 1;
 		for (char l = sites - 1; l >= 0; l--) {
 			T evolving_state = state;
 			//T change = 0;
@@ -174,3 +175,125 @@ template<class T, class U> void count_contribution_wH(
 
 	}
 }
+
+vType multipleSum(double* k_values_spin, int nbrK, double* r_values_spin, int nbrR) {
+	/**************************************************************
+	* Calculates the det of the delta_rk matrix to compute <r|k> (private function)
+	*
+	* Parameters
+	* ----------
+	* k_values_spin: (double*) matrix of all the value of k according to which k is used
+	* nbrK: (int) number of elements in kValuesSpin
+	* r_values_spin: (double*) matrix of all the value of s according to which s is used
+	* nbrR: (int) number of elements in rValuesSpin
+	*
+	* Returns
+	* -------
+	* det: (std::complex<double>) value of the sum <r|k>
+	****************************************************************/
+	std::complex<double>* detMatrix = new std::complex<double>[nbrK * nbrR];
+
+	//Creates the exponenents matrices
+	for(int i = 0; i < nbrR; i++){
+		for(int j = 0; j < nbrK; j++){
+			std::complex<double> element = exp(std::complex<double>(0,1) * (k_values_spin[j] * r_values_spin[i]));
+			detMatrix[i * nbrR + j] = element;
+		}
+	}
+	//Determinant calculation with eigenSolver
+    std::complex<double>* eigVal = new std::complex<double>[nbrK];
+
+	//Get eigen values
+    geev_lapack('N', 'N', &nbrK, detMatrix, eigVal);
+
+	std::complex<double> det = 1;
+
+	//Determinant
+	for (int i = 0; i < nbrR; i++){
+		det*= eigVal[i];
+	}
+    det = remove_zeros(det);
+
+	delete[] detMatrix; delete[] eigVal; 
+	return det;
+}
+
+vType s_ik(sType stateR, sType stateK, Electrons elec, int sites) {
+	/**************************************************************
+	* Computes <r|k> (private function)
+	*
+	* Parameters
+	* ----------
+	* stateI: (sType) s state at the left of the braket
+	* StateK: (sType) k state at the right of the braket
+	* elec	: (Electrons) Number of up and down electrons
+	* sites	: (int) Number of sites of the system
+	*
+	* Returns
+	* ------ -
+	* temp	: Value of the dot product of the states
+	*************************************************************/
+	double kIncrement = 2 * M_PI / sites;
+
+	//Checks if the 2 states have the same number of electrons if not the result will be 0
+	long upR, downR, upK, downK;
+	upR = upK = elec.up;
+	downR = downK = elec.down;
+	long kElectron = downK + upK;
+
+	//Computes the k values used in the k state for the determinant
+	double* k_values_up = new double[upK]();
+	double* k_values_down = new double[downK]();
+
+	int k_index_up = 0, k_index_down = 0;
+	sType elec_check = 1;
+    elec_check <<= (2 * sites - 1);
+	for (int i = 0; i < sites * 2; i++) {
+		if ((stateK & elec_check) != 0) {
+			int observed_site = i % sites;
+			double observedK = kIncrement * observed_site;
+			if (i < sites) {
+				k_values_up[k_index_up] = observedK;
+				k_index_up++;
+			}
+			else {
+				k_values_down[k_index_down] = observedK;
+				k_index_down++;
+			}
+		}
+		elec_check = elec_check >> 1;
+	}
+
+	//Computes the r used in the r state for the determinant
+	double* r_values_up = new double[upR]();
+	double* r_values_down = new double[downR]();
+	int r_index_up = 0, r_index_down = 0;
+	elec_check = ((sType)1) << (2 * sites - 1);
+	for (int i = 0; i < 2 * sites; i++){
+		if ((stateR & elec_check) != 0){
+			int observed_site = i % sites;
+			if (i < sites) {
+				r_values_up[r_index_up] = observed_site;
+				r_index_up++;
+			}
+			else {
+				r_values_down[r_index_down] = observed_site;
+				r_index_down++;
+			}
+		}
+		elec_check = elec_check >> 1;
+	}
+
+	//Calculates the determinant for the up and down electrons
+	std::complex<double> temp_up = 1, temp_down = 1;
+	if(upR != 0)
+		temp_up = multipleSum(k_values_up, upK, r_values_up, upR);
+	if(downK != 0)
+		temp_down = multipleSum(k_values_down, downK, r_values_down, downR);
+	//Applies the 1/sqrt(n) for each fourrier transform
+	std::complex<double> temp = remove_zeros(temp_up * temp_down);
+	temp *= pow((1 / sqrt(sites)), kElectron);
+	delete[] r_values_up;	delete[] k_values_up;	delete[] r_values_down; delete[] k_values_down;
+	return temp;
+}
+

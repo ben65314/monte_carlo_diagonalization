@@ -51,7 +51,8 @@ sType create_min_k(int n_up, int n_down, hubbardParam* hubP){
 }
 
 int state_sym_locator(sType state, hubbardParam* hubP, std::vector<int>* k_index){
-    int scan = 1 << hubP->n_sites;
+    sType scan = 1;
+    scan <<= hubP->n_sites;
 
     int k[3] = {0,0,0};
 
@@ -111,11 +112,12 @@ void u_jump_energy(sType right_state, Electrons elec, std::vector<sType>* states
 	states->push_back(right_state);
 	energies->push_back(stay_energy);
 
-	sType iter_up = 1UL << hubP->n_sites;
+	sType iter_up = 1;
+    iter_up <<= hubP->n_sites;
 	//Checks for all k
 	for (int k = hubP->n_sites - 1; k >= 0; k--) {
 		//Check for all destruction sites
-		sType iter_down = 1L;
+		sType iter_down = 1;
 		for (int l = hubP->n_sites - 1; l >= 0; l--) {
 			sType evolving_state = right_state;
 			//long change = 0;
@@ -246,7 +248,7 @@ void epsilon_jump_energy(sType right_state, std::vector<sType>* states, std::vec
 						if ((temp_stateIJ & 1) == 1) phase *= -1;
 						temp_stateIJ >>= 1;
 					}
-                    
+
 					//Add the energy to the receptacle
 					energies->push_back(std::conj(jumpFactor) * (std::complex<double>)phase);
 				}
@@ -257,7 +259,8 @@ void epsilon_jump_energy(sType right_state, std::vector<sType>* states, std::vec
     //No movement
     double energy = 0;
     //Epsilon terms
-    sType scan = 1 << 2*hubP->n_sites;
+    sType scan = 1;
+    scan <<= 2*hubP->n_sites;
     for (int i=0; i < 2*hubP->n_sites; i++){
         scan >>= 1;
         if ((right_state & scan) != 0){
@@ -304,24 +307,8 @@ void epsilon_jump_energy(sType right_state, std::vector<sType>* states, std::vec
 				int indexJ = (sites-j-1 + k*sites);
 				int indexI = (sites-i-1 + k*sites);
 				//From J -> I
-				if (c_dag_operator(&temp_stateIJ, indexJ)
-                    && c_operator(&temp_stateIJ, indexI)) {
-					//Add to the receptacle
-					states->push_back(temp_stateIJ);
-
-					//Phase
-					temp_stateIJ >>= indexJ + 1;
-					int phase = 1;
-					for (int l = indexJ + 1; l < indexI; l++) {
-						if ((temp_stateIJ & 1) == 1) phase *= -1;
-						temp_stateIJ >>= 1;
-					}
-					//Add the energy to the receptacle
-					energies->push_back(jumpFactor * phase);
-				}
-				//From I -> J
-				if (c_dag_operator(&temp_stateJI, indexI)
-                    && c_operator(&temp_stateJI, indexJ)) {
+				if (c_operator(&temp_stateJI, indexJ)
+                    && c_dag_operator(&temp_stateJI, indexI)) {
 					//Add to the receptacle
 					states->push_back(temp_stateJI);
 
@@ -335,6 +322,22 @@ void epsilon_jump_energy(sType right_state, std::vector<sType>* states, std::vec
 					//Add the energy to the receptacle
 					energies->push_back(jumpFactor * phase);
 				}
+				//From I -> J
+				if (c_operator(&temp_stateIJ, indexI)
+                    && c_dag_operator(&temp_stateIJ, indexJ)) {
+					//Add to the receptacle
+					states->push_back(temp_stateIJ);
+
+					//Phase
+					temp_stateIJ >>= indexJ + 1;
+					int phase = 1;
+					for (int l = indexJ + 1; l < indexI; l++) {
+						if ((temp_stateIJ & 1) == 1) phase *= -1;
+						temp_stateIJ >>= 1;
+					}
+					//Add the energy to the receptacle
+					energies->push_back(jumpFactor * phase);
+				}
 			}
 		}
 	}
@@ -342,7 +345,8 @@ void epsilon_jump_energy(sType right_state, std::vector<sType>* states, std::vec
     //No movement
     double energy = 0;
     //Epsilon terms
-    sType scan = 1 << 2*hubP->n_sites;
+    sType scan = 1;
+    scan <<= 2*hubP->n_sites;
     for (int i=0; i < 2*hubP->n_sites; i++){
         scan >>= 1;
         if ((right_state & scan) != 0){
