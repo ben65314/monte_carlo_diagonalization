@@ -102,7 +102,7 @@ gs = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1, 1])
 
 # Create inset axis (for c)) positioned relative to the lower plot
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
-rect = 0.42,0.40,0.16,0.30
+rect = 0.42,0.33,0.16,0.50
 inset_ax = fig.add_axes(rect)
 axes.append(inset_ax)  # c), 2, figsize=(6, 3),constrained_layout=True)
 #Shared x-axes
@@ -145,7 +145,7 @@ for i,ax in enumerate(axes):
             ax.set_yticks([0, ylims[i]])  # Tick only at 0 and 1 and 2
 
             #Vert line at 0
-            ax.axvline(c='k',ls='--',lw=0.75)
+            #ax.axvline(c='k',ls='--',lw=0.75)
 
             ax.scatter(xlims_max*0.95,ylims[i]*0.9,marker=markers[i],color='dimgray',s=50)
 
@@ -190,21 +190,28 @@ axes[1].set_xlabel('$\omega$',fontsize = size_text)
 
 #axes[2].set_xlabel('1-$w_t$',fontsize = size_text-4,labelpad=0)
 #axes[2].set_ylabel('$\chi^2$',fontsize = size_text-4,rotation=0)
-axes[-1].set_facecolor((1, 1, 1, 0.8))  # RGBA, alpha=0.5
+axes[-1].set_facecolor((1, 1, 1, 1))  # RGBA, alpha=0.5
 axes[-1].set_xscale('log')
 axes[-1].tick_params(
     axis='both',        # both x and y
     which='both',       # major and minor
-    bottom=False,       # remove bottom ticks
+    bottom=True,       # remove bottom ticks
     top=False,          # remove top ticks
-    left=False,         # remove left ticks
+    left=True,         # remove left ticks
     right=False,        # remove right ticks
-    labelbottom=False,  # remove x labels
-    labelleft=False     # remove y labels
+    labelbottom=True,  # remove x labels
+    labelleft=True     # remove y labels
 )
 axes[-1].set_xlim(2e-1,5e-5)
 axes[-1].set_ylim(-0.005,0.15)
 axes[-1].axhline(0,c='k',lw=0.7,linestyle='--')
+axes[-1].set_xlabel("$1-w_t$",labelpad=-2)
+axes[-1].set_xticks([1e-1,1e-2,1e-3,1e-4])
+axes[-1].set_xticklabels(["$10^{-1}$","","","$10^{-4}$"],fontsize=10)
+
+
+axes[-1].set_yticks([0,0.1])
+axes[-1].set_yticklabels(["0","0.1"],fontsize=10)
 
 plt.savefig('further_truncation.pdf')
 
