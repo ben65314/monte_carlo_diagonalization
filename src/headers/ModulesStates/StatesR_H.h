@@ -140,7 +140,7 @@ private:
 
 					float dE = (new_nU - current_nU)*this->sys_hubP.u;
 					if(random_gen < boltzmann_distribution_function(dE,
-                                                    this->sys_sP.beta_MH)) {
+                                                    this->sys_sP.beta)) {
 						next_step_eval->add(new_states.at(j));
 						if(!this->countains_element(new_states.at(j))){
 							add(new_states.at(j));
@@ -386,7 +386,7 @@ public:
 	void sampling(){
 		allocate_MEM(this->electrons,this->sys_hubP.n_sites);
 		MHSamplingOfStates_r(this->sys_sP.sampling_size,
-                             this->sys_sP.beta_MH, this->sys_sP.reticle);
+                             this->sys_sP.beta, this->sys_sP.reticle);
 	}
 	void sampling_least_energy(){
 		FermiDiracDistributionSampling_r();

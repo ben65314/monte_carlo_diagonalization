@@ -364,7 +364,7 @@ template<class StatesArrType> class LanczosSolver{
 			if (k0 < j - pc) {k0 = j-pc;}
 			for (int k = k0; k < j; k++){
 				//Makes t_jpc hermitian
-				t_jpc[k * iterations + j] = std::conj(t_jpc[j * iterations + k]);
+				t_jpc[k * iterations + j] = conj<vType>(t_jpc[j * iterations + k]);
 				vType a = -t_jpc[k * iterations + j];
 			    axpy_blas(&len_bk, vk->data() + len_bk * (k%M0),
                       vk->data() + len_bk * ((j + pc)%M0), a);

@@ -40,130 +40,6 @@ private:
 		}
 	}
 
-	void FermiDiracDistributionSampling() {
-        /**************************************************
-        * Samples states with a breadth-first-search monte carlo method
-        *
-        * Parameters
-        * ----------
-        * NONE
-        *
-        * Returns
-        * -------
-        * NONE
-        ************************************************/
-		//Reset the StatesArr
-		this->remove_all();
-
-		//Number of states per n
-		std::vector<uLong> n_states_for_nU;
-
-		//Get the max number of double occupation possible
-		uShort max_nU = (this->electrons.up > this->electrons.down)
-                                ? this->electrons.down : this->electrons.up;
-
-		float fermi_mu = max_nU;
-
-		uLong remaining_states = this->sys_sP.sampling_size;
-
-		//Computes the number of states for each double occupation level
-		for (uShort i = 0; i <= max_nU; i++) {
-			uLong combinations = comb_specified(i, this->sys_hubP.n_sites,
-                                    this->electrons.up, this->electrons.down);
-			n_states_for_nU.push_back(combinations);
-
-			//Searches for the level that cannot be fully filled according
-            //to the samplingSize
-			remaining_states -= combinations;
-			//Here we use > because remaindingStates is uLong and
-            //once it is < 0 it will become very big
-			if (remaining_states > this->sys_sP.sampling_size) {
-				fermi_mu = i-1;
-				break;
-			}
-		}
-
-		//States stored for the Monte-Carlo sampling
-		decltype(this) current_states = new StatesR_T(50);
-
-		//Creating layers of nU for all the full layers who won't
-        //need Monte-Carlo sampling
-		for (uShort i = 0; i <= fermi_mu; i++) {
-			std::vector<StateType> all_combinations_for_this_nU;
-
-			//Calculates all states for a given nUp, nDown, nU
-			combination_all(this->electrons.up, this->electrons.down,
-                   this->sys_hubP.n_sites, i, &all_combinations_for_this_nU);
-			for (uLong j = 0; j < all_combinations_for_this_nU.size(); j++) {
-				//Will take the last filled level has the starting point
-                //in the Monte-Carlo sampling
-				if (i == fermi_mu) {
-                    current_states->add(all_combinations_for_this_nU.at(j));
-                }
-
-				//Adds the state to the StatesArr
-				add(all_combinations_for_this_nU.at(j));
-			}
-		}
-
-		//Start state if the array is empty
-		if (fermi_mu < 0) {
-			uLong added_state = create_anti_ferro(this->sys_hubP.n_sites,
-                                    this->electrons.up, this->electrons.down);
-			current_states->add(added_state);
-			add(added_state);
-		}
-
-		//Complete sampling with Monte-Carlo
-		int min_nU = fermi_mu;
-		uLong MH_size = this->get_length();
-
-		decltype(this) next_step_eval = new StatesR_T(50);
-
-		while (MH_size < this->sys_sP.sampling_size) {
-			for (uLong i = 0; i < current_states->get_length(); i++) {
-
-				//We dont need to know how many double occupation we have
-                //before the jump because we dont set the accepation factor
-                //with the differnce of energy but only the energy of the
-                //jumped state according to the Fermi-Dirac distribution.
-                //But we need it if we use Boltzmann's distribution
-				int current_nU = Hu(current_states->get_at(i),
-                                    this->sys_hubP.n_sites);
-
-				std::vector<StateType> new_states;
-				Ht(current_states->get_at(i), &new_states, &this->sys_hubP);
-
-				for (uLong j = 0; j < new_states.size(); j++) {
-					int new_nU = Hu(new_states.at(j),this->sys_hubP.n_sites);
-					if(new_nU < min_nU) continue;
-
-					float randomGen = (float)rand() / (float)RAND_MAX;
-
-					float dE = (new_nU - current_nU)*this->sys_hubP.u;
-					if(randomGen < boltzmann_distribution_function(dE,
-                                                    this->sys_sP.beta_MH)) {
-						next_step_eval->add(new_states.at(j));
-						if(!this->countains_element(new_states.at(j))){
-							add(new_states.at(j));
-							MH_size++;
-						}
-					}
-
-					if (MH_size >= this->sys_sP.sampling_size) break;
-				}
-				if (MH_size >= this->sys_sP.sampling_size) break;
-			}
-
-			decltype(this) temp = current_states;
-			current_states = next_step_eval;
-			next_step_eval = temp;
-		}
-
-		delete current_states;
-		delete next_step_eval;
-	}
-
 	void MHSamplingOfStates(unsigned long sampling_size, float beta,
                             unsigned long reticle) {
 		/****************************************************************
@@ -286,6 +162,13 @@ private:
 			next_step_eval->remove_all();
 			next_step_eval->allocate_more_nodes(size_next_step_eval);
 			stall++;
+
+            if ((stall >= this->sys_sP.sa_frequency) && (beta > this->sys_sP.sa_min)) {
+                stall = 0;
+                beta -= this->sys_sP.sa_factor;
+                if (beta < this->sys_sP.sa_min) beta = this->sys_sP.sa_min;
+
+            }
 
 			double current_energy;
 			std::vector<StateType> possible_new_state;
@@ -445,6 +328,8 @@ private:
 			next_step_eval->remove_all();
 		}
 
+        this->sys_sP.beta = beta;
+
         //delete possible_state;
 		delete current_state;
 		delete next_step_eval;
@@ -477,14 +362,12 @@ public:
 
 	//Samplings
 	void sampling(){
-		//MC_sampling(this->sys_sP.sampling_size,this->sys_sP.beta_MH);
 		MHSamplingOfStates(this->sys_sP.sampling_size,
-                            this->sys_sP.beta_MH, this->sys_sP.reticle);
-        //MHSamplingOfStates_OLD_VERSION(this->sys_sP.sampling_size,
-        //                    this->sys_sP.beta_MH, this->sys_sP.reticle);
+                            this->sys_sP.beta, this->sys_sP.reticle);
 	}
 	void sampling_least_energy(){
-		FermiDiracDistributionSampling();
+		MHSamplingOfStates(this->sys_sP.sampling_size,
+                            this->sys_sP.beta, this->sys_sP.reticle);
 	}
 	void subspace_condition_expanding() {
 		if (verbose > 5) std::cout << "nHapply " << this->sys_sP.nHapply <<'\n';
@@ -570,12 +453,10 @@ public:
 
 		//Mu value (const for every state)
 		float mu_value = compute_mu(this->sys_hubP.mu, this->electrons);
-            #pragma omp parallel default(none) shared(elements, mu_value, h_phi_n, phi_n,stdout)
+        #pragma omp parallel default(none) shared(elements, mu_value, h_phi_n, phi_n,stdout)
         {
 			std::vector<StateType> proj;
 			std::vector<double> energies;
-        //#pragma omp parallel for default(none) shared(elements, mu_value,\
-        //    h_phi_n, phi_n, stdout)
             #pragma omp for schedule(guided)
             for(int i = 0; i < elements; i++){
                  proj.clear(); energies.clear();

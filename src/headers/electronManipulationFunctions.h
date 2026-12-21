@@ -114,8 +114,7 @@ template<class T, class U> void write_state_with_double(
         fund_txt += to_string_precise(sorted_weight.at(i), 1, 14) + "\t"
                   + to_string_precise(sorted_states.at(i), 10) + "\t"
                   + to_string_precise(Hu(sorted_states.at(i), sites), 10)+ "\t"
-                  + to_string_precise(cummul, 2, 16)+"\t"
-                  + to_string_precise(state_energy(sorted_states.at(i),&states->sys_hubP), 2,12) + "\n";
+                  + to_string_precise(cummul, 2, 16)+"\n";
 
 		//Create reduced sampling size
 		if (cummul < keep || keep==1) {

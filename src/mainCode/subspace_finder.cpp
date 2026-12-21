@@ -45,7 +45,7 @@ int main(int argc, char *argv[]){
 
     //Sampling parameters
     samplingParam sP;
-    sP.beta_MH = 0;
+    sP.beta = 0;
     sP.nHapply = 0;
     sP.beta_Happly = 0;
 

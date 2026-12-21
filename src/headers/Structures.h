@@ -9,6 +9,7 @@ const long PERMISSION = 500;
 const int LANCZOS_SIZE = 100;
 const uInt BAND_LANCZOS_MAX_ITERATIONS = 1500;
 const double EPSILON_LANCZOS=1e-10;
+
 //const uInt NUM_THREADS_USED = 1;
 //
 #ifdef _OPENMP
@@ -81,8 +82,8 @@ struct greenParam{ //Green parameters
 struct samplingParam{ //Sampling parameters
 	unsigned long reticle, sampling_size;
 
-	//MH sampling
-	float beta_MH;
+	//Sampling
+	float beta;
 
 	//H application for green
 	uInt nHapply = 0;
@@ -112,19 +113,30 @@ struct samplingParam{ //Sampling parameters
     */
     bool propose_filled_layer_state = true;
 
+    //Simulating annealing parameters
+    double sa_factor = 0;
+    double sa_min = 0;
+    sType sa_frequency = 1000;
+
 
 	void print() {
 		cct("--- SAMPLING PARAMETERS ---",33);
 		std::cout << "\nReticle = " << reticle << std::endl;
 		std::cout << "Truncated Cutoff = " << fund_tc << std::endl;
 		std::cout << "Sampling size: "<< sampling_size << std::endl;
-		std::cout << "Beta_MH = " << beta_MH << std::endl;
+		std::cout << "Beta = " << beta << std::endl;
 		std::cout << "# H applied = " << nHapply << "\tBeta_Happly = "
             << beta_Happly << std::endl;
         std::cout << "Sampling add-ons"<<std::endl;
         std::cout << "\ttree_like_sampling ("<<tree_like_sampling<<")"<<std::endl;
         std::cout << "\tpre_filling_layers ("<<pre_filling_layers<<")"<<std::endl;
         std::cout << "\tpropose_filled_layer_state ("<<propose_filled_layer_state<<")"<<std::endl;
+
+        std::cout << "Simulating annihiling add-ons"<<std::endl;
+        std::cout << "\tsa_factor = "<<sa_factor<<std::endl;
+        std::cout << "\tsa_frequency = "<<sa_frequency<<std::endl;
+        std::cout << "\tsa_minimum_beta = "<<sa_min<<std::endl;
+
 		std::cout << "Initial states:" << std::endl;
 		print_vector(init_state.data(), init_state.size(),1,0);
 		std::cout << std::endl;
