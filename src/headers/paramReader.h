@@ -114,7 +114,7 @@ struct justManyVariables readParameters(const std::string file) {
 				Sz = value_int;
 			}
 		    else if (lines.find("beta") != std::string::npos) {
-				send_info.sP.beta_MH = value_float;
+				send_info.sP.beta = value_float;
 			}
 			else if (lines.find("Beta_Happly") != std::string::npos) {
 				send_info.sP.beta_Happly = value_float;
@@ -222,6 +222,16 @@ struct justManyVariables readParameters(const std::string file) {
 			else if (lines.find("propose_filled_layer_state") != std::string::npos) {
 				send_info.sP.propose_filled_layer_state = (value_str == "YES");
 			}
+            else if (lines.find("sa_factor") != std::string::npos) {
+                send_info.sP.sa_factor = value_float;
+            }
+            else if (lines.find("sa_frequency") != std::string::npos) {
+                send_info.sP.sa_frequency = value_int;
+            }
+            else if (lines.find("sa_min") != std::string::npos) {
+                send_info.sP.sa_min = value_float;
+            }
+
 		}
 		my_file.close();
 	}

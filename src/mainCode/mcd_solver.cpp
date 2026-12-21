@@ -172,7 +172,7 @@ int main(int argc, char *argv[]){
             + to_string_precise(MH_Block.get_length(),1,0)
             + "(" + to_string_precise(per, 1,3)
             + ")\tReticle = " + to_string_precise(MH_Block.sys_sP.reticle, 1,2)
-            + "\tBeta = " + to_string_precise(MH_Block.sys_sP.beta_MH, 1,4) + "\n";
+            + "\tBeta = " + to_string_precise(MH_Block.sys_sP.beta, 1,4) + "\n";
 
 	if (verbose == 10) {
         writes += "States taken = " + MH_Block.show_all_states_string() + "\n";

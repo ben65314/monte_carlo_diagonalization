@@ -375,7 +375,7 @@ private:
         if (verbose > 4) std::cout<<"min_energy:"<<minimal_energy<<std::endl;
 
 
-		unsigned int g = 0;
+		unsigned int stall = 0;
 		auto step1 = std::chrono::high_resolution_clock::now();
 		auto step2 = std::chrono::high_resolution_clock::now();
 		while (MH_size < sampling_size) {
@@ -393,7 +393,14 @@ private:
 
 			next_step_eval->remove_all();
 			next_step_eval->allocate_more_nodes(size_next_step_eval);
-			g++;
+			stall++;
+
+            if ((stall >= this->sys_sP.sa_frequency) && (beta > this->sys_sP.sa_min)) {
+                stall = 0;
+                beta -= this->sys_sP.sa_factor;
+                if (beta < this->sys_sP.sa_min) beta = this->sys_sP.sa_min;
+
+            }
 
 			float current_energy;
 			std::vector<StateType> possible_new_state;
@@ -467,7 +474,7 @@ private:
 							if(!this->countains_element(item)){
 								add(item);
 								MH_size++;
-								g=0;
+								stall=0;
 							}
 							if (MH_size >= sampling_size) {
 								delete[] rdm_arr;
@@ -489,7 +496,7 @@ private:
 							if (!this->countains_element(item)) {
 								add(item);
 								MH_size++;
-								g=0;
+								stall=0;
 							}
 							if (MH_size >= sampling_size) {
                                 //This is a nested break to get out of the for
@@ -512,7 +519,7 @@ private:
 
             //std::cout<<"g:"<<g<<std::endl;
 		nestedBreakForEnoughSampling:
-			if (g > PERMISSION) {
+			if (stall > PERMISSION) {
 				std::cout << "The sample size entered couldn't be met. "
                           << "This can be a result of:\n\t-An unattainable "
                           << "sample size\n\t-A beta value too large\n";
@@ -526,6 +533,8 @@ private:
 			}
 			next_step_eval->remove_all();
 		}
+
+        this->sys_sP.beta = beta;
 
         delete possible_state;
 		delete current_state;
